@@ -455,7 +455,12 @@ function abrirPintura(it){
  cctx.clearRect(0,0,640,640);
  const img=new Image();
  img.onload=()=>{cctx.drawImage(img,0,0,640,640);
-  try{contornoData=cctx.getImageData(0,0,640,640).data}catch(e){contornoData=null}};
+  try{const id=cctx.getImageData(0,0,640,640),dd=id.data;
+   // contorno vem com fundo branco opaco: vira transparente onde é branco,
+   // senão ele cobre a camada de pintura e a cor some embaixo dele
+   for(let i=0;i<dd.length;i+=4){const lum=(dd[i]+dd[i+1]+dd[i+2])/3;dd[i]=dd[i+1]=dd[i+2]=0;dd[i+3]=255-lum}
+   cctx.putImageData(id,0,0);contornoData=dd;
+  }catch(e){contornoData=null}};
  img.src=CONTORNOS[it.id];
 }
 let contornoData=null;
@@ -468,8 +473,14 @@ function preencher(px,py){
  if(!contornoData)return false;
  const W=640,H=640;
  const img=pctx.getImageData(0,0,W,H),d=img.data;
- const ehLinha=(x,y)=>contornoData[(y*W+x)*4]<128;
- if(px<0||py<0||px>=W||py>=H||ehLinha(px,py))return false;
+ const ehLinha=(x,y)=>contornoData[(y*W+x)*4+3]>100;
+ if(px<0||py<0||px>=W||py>=H)return false;
+ if(ehLinha(px,py)){ // tocou no traço: procura a área vizinha mais perto
+  let achou=false;
+  for(let r=2;r<=16&&!achou;r+=2)for(let a=0;a<16;a++){const nx=px+Math.round(r*Math.cos(a*Math.PI/8)),ny=py+Math.round(r*Math.sin(a*Math.PI/8));
+   if(nx>=0&&ny>=0&&nx<W&&ny<H&&!ehLinha(nx,ny)){px=nx;py=ny;achou=true;break}}
+  if(!achou)return false;
+ }
  const alvo=(py*W+px)*4;
  const tr=d[alvo],tg=d[alvo+1],tb=d[alvo+2];
  const [fr,fg,fb]=borracha?[255,255,255]:hexRgb(corAtual);
